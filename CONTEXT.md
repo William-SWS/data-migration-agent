@@ -29,6 +29,22 @@ _Evitar_: query, script de importação
 **Analista**:
 Quem executa o script de migração no banco de produção. O agente nunca executa o script.
 
+## Condução
+
+**Agente**:
+O conjunto que conduz uma migração conversando com o usuário: o modelo de linguagem mais as ferramentas da CLI. Nunca executa o script de migração.
+
+**Modo próprio**:
+O agente conduzido pelo laço do próprio projeto, com chave de API do usuário. As ferramentas nunca devolvem linhas brutas.
+_Evitar_: modo API
+
+**Modo harness**:
+O agente conduzido por um harness (Claude Code, OpenCode, pi) que já tem conexão com provedores e chama a CLI por meio de uma skill.
+_Evitar_: modo skill
+
+**Harness**:
+O programa que fornece o laço de agente e a conexão com o provedor de modelo (Claude Code, OpenCode, pi).
+
 ## Dados
 
 **Arquivo de origem**:
@@ -97,6 +113,14 @@ Um trecho de valores reais em que os dados pessoais estão ocultados, que é a �
 **Memória de padrões**:
 Tudo o que o agente aprendeu em migrações anteriores e reaproveita: sinônimos de colunas, tabelas de código, valores de preenchimento e regras de separação. Só muda com confirmação do usuário.
 _Evitar_: histórico, cache
+
+**Índice de padrões**:
+A consulta por semelhança construída sobre a memória de padrões e o histórico de migrações, que guarda só estrutura e decisões (nomes de colunas, regras, equivalências, códigos e o motivo), nunca valores de células, exceto os pares já confirmados de uma tabela de códigos. Sugere; a memória de padrões é quem vale.
+_Evitar_: RAG, base vetorial
+
+**Precedente**:
+Um caso registrado de decisão do usuário: o que foi sugerido, o que ele escolheu e o motivo, incluindo as rejeições. É o que o índice de padrões recupera.
+_Evitar_: exemplo, histórico
 
 **Sinônimo de coluna**:
 Um nome de coluna de origem já visto que corresponde a uma coluna de destino conhecida (ex.: `Nome Fantasia` → `NomFantasia`).

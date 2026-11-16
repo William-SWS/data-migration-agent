@@ -48,7 +48,23 @@ E o agente deve:
 
 - sempre informar quantos registros vão precisar ser modificados ou deletados;
 - conseguir mover o título Dr./Dra. do nome de um médico para outra coluna e permitir criar outras regras de separação de textos;
-- guardar e entender os padrões que já usou (por exemplo: o título normalmente vira código; o sexo também é migrado como código).
+- guardar e entender os padrões que já usou (por exemplo: o título normalmente vira código; o sexo também é migrado como código), inclusive o que o usuário corrigiu nas sugestões e por quê, para sugerir melhor nas migrações seguintes.
+
+## Como o agente funciona
+
+Uma CLI determinística (`migra`) faz a limpeza, a validação, a contagem e a geração do SQL, sem modelo de linguagem. O agente é essa CLI conduzida de duas formas:
+
+- **Modo harness:** uma skill (`/migrar`, um único `SKILL.md`) que o Claude Code, o OpenCode ou o pi executam, usando a conexão com provedores que eles já têm.
+- **Modo próprio:** um laço de agente do projeto (`migra chat`) que usa a chave de API do usuário, para quem não usa um harness. Funciona com vários provedores, via LiteLLM.
+
+Nos dois modos:
+
+- o modelo só vê cabeçalhos, o perfil das colunas e amostras mascaradas, nunca o arquivo bruto. No modo próprio isso é garantido pelo código; no modo harness, por instrução e permissões;
+- a aprovação das regras de limpeza só acontece por `migra approve`, que exige terminal interativo;
+- o estado da migração fica em `workspace/`, e `migra status` diz a etapa e o próximo passo, então dá para começar num modo e terminar no outro;
+- o agente nunca executa o script de migração: ele só o gera, para o analista.
+
+A memória de padrões é um YAML versionado em `patterns/` (a fonte da verdade do SQL gerado). Sobre ela e o histórico de precedentes, em `patterns/history/`, é construído um índice de padrões por embeddings, local e gratuito por padrão (por API, como opção), que sugere equivalências por semelhança. O índice nunca guarda valores de células.
 
 ## Escopo
 

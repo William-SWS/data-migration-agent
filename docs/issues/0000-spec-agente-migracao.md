@@ -15,16 +15,19 @@ O usuário recebe com frequência dados de clientes em arquivos CSV ou Excel e p
 
 ## Solution
 
-Um agente formado por duas partes:
+Um agente formado por uma CLI e duas formas de conduzi-la:
 
 1. Uma **CLI Python determinística** que inspeciona o arquivo de origem, propõe um plano de limpeza com a contagem e amostras mascaradas de cada regra, aplica só as regras que o usuário aprovou, produz o CSV limpo (separado por `;`, UTF-8, datas `aaaa-mm-dd`, documentos só com dígitos, células vazias como NULL), lê o schema de destino a partir da DDL, sugere as equivalências de colunas e gera o script de migração a partir de um mapeamento YAML.
-2. Uma **skill do Claude Code (`/migrar`)** que conduz esse fluxo conversando com o usuário, completa por semântica as equivalências que a CLI não resolveu e propõe acréscimos à memória de padrões, vendo apenas cabeçalhos, perfil das colunas e amostras mascaradas.
+2. O **modo harness**: uma skill (`/migrar`, um único `SKILL.md`) que o Claude Code, o OpenCode ou o pi executam, usando a conexão que já têm com um provedor de modelo. Ela conduz o fluxo conversando com o usuário, completa por semântica as equivalências que a CLI não resolveu e propõe acréscimos à memória de padrões, vendo apenas cabeçalhos, perfil das colunas e amostras mascaradas.
+3. O **modo próprio**: um laço de agente do projeto (`migra chat`) que usa a chave de API do usuário, via LiteLLM, e chama as mesmas ferramentas da CLI. Aqui a regra de privacidade é garantida pelo código, porque nenhuma ferramenta devolve linhas brutas.
+
+Os dois modos são simétricos: o estado da migração vive em `workspace/` e `migra status` diz a etapa e o próximo passo, então uma migração pode começar num modo e terminar no outro. A aprovação das regras só acontece por `migra approve`, que exige terminal interativo, para que o modelo nunca aprove sozinho.
 
 Entre a limpeza e o script, o usuário importa o CSV limpo no MySQL pelo DBeaver, criando a tabela externa com todas as colunas em `VARCHAR(500)`. O agente nunca executa nada no banco: o script de migração é entregue ao analista, que o executa em produção.
 
-A cada migração, o que o usuário confirma (sinônimos de colunas, tabelas de códigos, valores de preenchimento, regras de separação) é gravado na memória de padrões, em YAML versionado, e reaproveitado nas migrações seguintes.
+A cada migração, o que o usuário confirma (sinônimos de colunas, tabelas de códigos, valores de preenchimento, regras de separação) é gravado na memória de padrões, em YAML versionado, e reaproveitado nas migrações seguintes. Ao fim de cada migração, as sugestões que o usuário corrigiu ou rejeitou, com o motivo, viram precedentes versionados em `patterns/history/`. Um **índice de padrões** (embeddings, local e gratuito por padrão, por API como opção) é construído a partir desses arquivos, nunca com valores de células, e serve para sugerir equivalências por semelhança e dar contexto ao modelo. Ele sugere; o YAML continua sendo a fonte da verdade que gera o SQL.
 
-O projeto é construído como um curso: cada ticket é uma aula que o próprio usuário implementa.
+O projeto é construído como um curso: cada ticket é uma aula que o próprio usuário implementa. A Fase 1 (aulas 01 a 19) entrega a CLI e a skill; a Fase 2 (aulas 20 a 27) entrega o estado da migração, os precedentes, o índice de padrões, o laço próprio e o uso da skill em outros harnesses.
 
 ## User Stories
 
@@ -123,17 +126,37 @@ O projeto é construído como um curso: cada ticket é uma aula que o próprio u
 ### Skill /migrar e privacidade
 
 66. Como usuário, quero rodar `/migrar <arquivo>` e ser conduzido pelo fluxo inteiro (inspeção, aprovação, aplicação, importação, mapeamento, script, memória), para não precisar lembrar de cada comando.
-67. Como usuário, quero que a skill só veja cabeçalhos, perfil das colunas e amostras mascaradas, nunca o arquivo bruto, para que dados pessoais não cheguem ao modelo.
+67. Como usuário, quero que o agente, em qualquer modo, só veja cabeçalhos, perfil das colunas e amostras mascaradas, nunca o arquivo bruto, para que dados pessoais não cheguem ao modelo. No modo próprio isso é garantido pelo código; no modo harness, por instrução da skill e regras de `deny` de leitura em `workspace/`, e a documentação diz essa diferença.
 68. Como usuário, quero que os dados de cada migração fiquem em `workspace/<migração>/`, ignorada pelo git, para que dados pessoais nunca sejam versionados.
 69. Como usuário, quero que a CLI funcione sozinha, sem a skill, para poder usá-la mesmo sem o Claude Code.
 70. Como aprendiz, quero que cada ticket seja uma aula curta que termina em algo que eu rodo e vejo funcionando, para aprender construindo o projeto.
+
+### Agente, aprovação e estado
+
+71. Como usuário, quero rodar `migra chat` com a chave de API do meu provedor, para conduzir a migração sem depender de um harness.
+72. Como usuário, quero usar a mesma skill no Claude Code, no OpenCode e no pi, para aproveitar a conexão com provedores que cada um já tem.
+73. Como usuário, quero que o laço próprio tenha limite de passos e teto de tokens, que pare e pergunte depois de duas falhas seguidas e mostre o gasto estimado a cada turno, para não ter surpresa de custo.
+74. Como usuário, quero aprovar regras só por `migra approve`, que exige terminal interativo, para que o modelo nunca aprove sozinho nem editando o plano à mão.
+75. Como usuário, quero rodar `migra status` e saber em que etapa está a migração e qual é o próximo passo, para retomá-la em qualquer modo ou harness.
+
+### Precedentes e índice de padrões
+
+76. Como usuário, quero que o que corrigi ou rejeitei numa sugestão, com o motivo, seja gravado como precedente só depois da minha confirmação, para que o agente aprenda com os meus ajustes.
+77. Como usuário, quero que o histórico de precedentes seja versionado em `patterns/history/`, para revisar no diff o que o agente aprendeu e reconstruir o índice em qualquer máquina.
+78. Como usuário, quero que o índice de padrões sugira equivalências por semelhança, com a origem "índice" e a pontuação, para saber quanto confiar nelas, com a memória exata e a similaridade de nomes tendo precedência.
+79. Como usuário, quero que o índice funcione em qualquer máquina, em CPU e sem chave, e poder trocar para embeddings por API, para escolher entre o gratuito e o pago.
+80. Como usuário, quero que o índice e os precedentes nunca contenham valores de células, exceto os pares já confirmados de uma tabela de códigos, para que nenhum dado pessoal seja copiado.
+81. Como usuário, quero que o agente receba os precedentes mais próximos ao completar as equivalências que sobraram, para que ele decida com os meus casos anteriores.
 
 ## Implementation Decisions
 
 ### Arquitetura
 
-- Núcleo Python determinístico, sem chamadas a LLM, exposto como CLI. Uma única skill do Claude Code orquestra a CLI. Sem uso da API do Claude.
-- Os contratos entre a skill e o núcleo são arquivos: plano de limpeza (YAML), mapeamento (YAML), perfil das colunas (estruturado, legível por máquina) e memória de padrões (YAML).
+- Núcleo Python determinístico, sem chamadas a LLM, exposto como CLI (`migra`). Duas formas de conduzi-la: uma única skill `SKILL.md` executada por um harness (Claude Code, OpenCode, pi) e um laço de agente próprio (`migra chat`) que usa a chave de API do usuário via LiteLLM. O núcleo continua sem LLM; só o laço chama modelos. O agente nunca ganha um caminho que a CLI não tenha.
+- O estado da migração vive em `workspace/<migração>/`; o laço próprio não guarda conversas. `migra status` informa a etapa e o próximo passo.
+- A aprovação de regras só acontece por `migra approve`, que exige terminal interativo; `apply` ignora aprovações editadas à mão.
+- O YAML da memória de padrões é a fonte da verdade do SQL gerado. O índice de padrões (embeddings) é derivado, reconstruível a partir de `patterns/`, ignorado pelo git, e só sugere.
+- Os contratos entre o agente e o núcleo são arquivos: plano de limpeza (YAML), mapeamento (YAML), perfil das colunas (estruturado, legível por máquina) e memória de padrões (YAML).
 - O agente nunca escreve no banco. O acesso ao banco é no máximo somente leitura (opcional, último ticket).
 
 ### Módulos
@@ -147,7 +170,11 @@ O projeto é construído como um curso: cada ticket é uma aula que o próprio u
 - **Mapeamento**: modelo do YAML de mapeamento (por arquivo de origem: tabela externa, tabela de destino, ID de origem, e por coluna de destino: origem e transformação — direta, CAST, código, preenchimento). Inclui a sugestão determinística de equivalências (memória → nome normalizado sem acento/caixa → similaridade), marcando a origem de cada sugestão.
 - **Gerador de script**: recebe mapeamento + schema de destino + memória de padrões e produz o script de migração. Aplica `NULLIF(TRIM())`, CAST por tipo, `CASE ... ELSE 0`, valores de preenchimento explícitos, exclusão do auto-incremento, crases, omissão do `ALTER` quando `IdTmp` já existe, um bloco por arquivo na ordem do mapeamento e cabeçalho comentado.
 - **CLI**: comandos finos sobre os módulos acima (aproximadamente: `inspect`, `apply`, `profile`, `schema`, `suggest`, `sql`, `codes add`).
-- **Skill `/migrar`**: instruções para conduzir o fluxo chamando a CLI, completar equivalências por semântica a partir do perfil e propor acréscimos à memória.
+- **Skill `/migrar`**: instruções (`SKILL.md`) para conduzir o fluxo chamando a CLI, completar equivalências por semântica a partir do perfil e propor acréscimos à memória. Um único arquivo, com fonte em `.claude/skills/migrar/`, usado nos três harnesses.
+- **Precedentes**: modelo dos arquivos de `patterns/history/` (o que foi sugerido, o que o usuário escolheu e o motivo, só estrutura e decisões) e o comando `learn`, que grava só após confirmação.
+- **Índice de padrões**: interface única "texto → vetor" com um modelo falso determinístico (testes), um modelo local em CPU (padrão) e embeddings por API (opcional); um arquivo SQLite com busca por força bruta; o identificador do modelo gravado no índice. Alimenta a camada "índice" do `suggest` (ordem: memória, nome normalizado, similaridade, índice, Claude) e o contexto do modelo.
+- **Laço de agente**: conduz a migração com o modelo do provedor do usuário, expondo as ferramentas da CLI, sem nenhuma que devolva linhas brutas ou aprove regras. Limite de passos por turno (padrão 25), teto de tokens por migração, erros de ferramenta devolvidos ao modelo como texto, parada e pergunta após 2 falhas seguidas, gasto estimado por turno.
+- **Estado e aprovação**: `status` lê `workspace/` e informa etapa e próximo passo; `approve` grava a aprovação e exige TTY.
 
 ### Regras do script de migração
 
@@ -158,6 +185,7 @@ O projeto é construído como um curso: cada ticket é uma aula que o próprio u
 ### Stack
 
 - Python 3.12+ com `uv`; `polars` em modo lazy/streaming; `fastexcel`/`openpyxl`; `charset-normalizer`; `sqlglot`; `PyYAML`; `Typer`; `pytest`.
+- Fase 2: `litellm` (provedores do laço próprio e embeddings por API), `fastembed` (embeddings locais em CPU) e o `sqlite3` da biblioteca padrão (índice de padrões).
 - Código em inglês; termos do domínio vindos do banco em português; documentação em pt-BR.
 
 ## Testing Decisions
@@ -168,6 +196,7 @@ O projeto é construído como um curso: cada ticket é uma aula que o próprio u
 - Os fixtures são pequenos e fictícios (CPF/CNPJ gerados, nomes inventados). Nenhum dado real entra no repositório.
 - Arquivos grandes: um teste gera um CSV sintético grande para verificar que inspeção e aplicação rodam em modo streaming sem materializar tudo.
 - A skill `/migrar` não tem teste automatizado; é verificada manualmente, rodando o fluxo sobre os fixtures.
+- O laço próprio é testado com um provedor falso, que devolve respostas roteirizadas; os testes verificam o comportamento externo (ferramentas chamadas, aprovação pedida, limites respeitados), sem chamar modelo real. O índice é testado com um modelo de embedding falso e determinístico. A verificação manual com chave real fica documentada na aula.
 - Não há código ainda, então não há testes anteriores a seguir. O primeiro ticket estabelece o padrão.
 
 ## Out of Scope
@@ -178,11 +207,14 @@ O projeto é construído como um curso: cada ticket é uma aula que o próprio u
 - Gerar `CREATE TABLE` ou `LOAD DATA` para a tabela externa (a importação é feita no DBeaver).
 - Arquivos `.xls` (formato antigo do Excel).
 - Um arquivo de origem alimentando mais de uma tabela de destino.
-- Chamadas à API do Claude e busca semântica/embeddings na memória de padrões.
+- Substituir o YAML da memória de padrões pelo índice como fonte da verdade (o índice só sugere).
+- Guardar e retomar conversas no laço próprio (o estado vive em `workspace/`).
+- Valores de células no índice de padrões ou nos precedentes (exceto os pares confirmados de tabelas de códigos).
 - Tabelas de códigos pré-carregadas.
 
 ## Further Notes
 
-- O projeto é um curso: cada ticket é uma aula escrita com a skill `mkdocs-project-course`, e o usuário implementa o código. Os tickets são pequenos (cerca de 20) e o primeiro após o ambiente é um fluxo ponta a ponta mínimo.
-- Fonte das decisões: `docs/decisions.md` (entradas 1–61); vocabulário: `CONTEXT.md`.
+- O projeto é um curso: cada ticket é uma aula escrita com a skill `mkdocs-project-course`, e o usuário implementa o código. Os tickets são pequenos (cerca de 27, em duas fases) e o primeiro após o ambiente é um fluxo ponta a ponta mínimo.
+- Fonte das decisões: `docs/decisions.md` (entradas 1–86); vocabulário: `CONTEXT.md`. A revisão de escopo de 2026-11-15 (agente completo, modo próprio, índice de padrões) está nas entradas 65–86.
+- No modo harness a privacidade depende de instrução e permissões, não de construção. Fato levantado em 2026-11-15 em fontes de terceiros: os três harnesses leem skills no formato `SKILL.md`, o OpenCode lê `.claude/skills/`, e o diretório de skills do pi ainda precisa ser confirmado na aula 27.
 - Ambiguidade menor registrada: no exemplo de `fatinstituicao` do brief, `DtaInclusao` recebeu `0`, o que contradiz a data de preenchimento padrão. Não bloqueia.
