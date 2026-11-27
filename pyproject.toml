@@ -1,0 +1,41 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "data-migration-agent"
+dynamic = ["version"]
+description = "Agente que limpa arquivos de origem e gera o script de migração para MySQL."
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "charset-normalizer>=3.3",
+    "fastexcel>=0.12",
+    "openpyxl>=3.1",
+    "polars>=1.0",
+    "pyyaml>=6.0",
+    "sqlglot>=25.0",
+    "typer>=0.12",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0",
+    "ruff>=0.6",
+]
+
+[project.scripts]
+sql-migration-agente = "sql_migration_agent.cli:app"
+
+[tool.hatch.version]
+path = "src/sql_migration_agent/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/sql_migration_agent"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
