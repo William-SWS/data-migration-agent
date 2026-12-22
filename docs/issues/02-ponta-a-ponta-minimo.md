@@ -1,8 +1,6 @@
-<!-- Espelho de https://github.com/William-SWS/data-migration-agent/issues/3. A fonte oficial é o GitHub. -->
+<!-- Issue #3: https://github.com/William-SWS/data-migration-agent/issues/3 -->
 
-# 02: Primeira migração ponta a ponta (mínima)
-
-**Status:** aula
+# 02: Primeira importação ponta a ponta (mínima)
 
 ## Parent
 
@@ -10,15 +8,15 @@
 
 ## What to build
 
-Um fluxo completo, ainda sem validações: a CLI lê um arquivo de origem CSV separado por vírgula e grava o CSV limpo separado por `;`; depois, a partir de um mapeamento YAML escrito à mão (tabela externa, tabela de destino, ID de origem e equivalências diretas), gera o script de migração no padrão `ALTER TABLE ... ADD COLUMN IdTmp INT` → `INSERT ... SELECT` → `DROP TABLE <externa>`.
+Um CSV fictício vira um CSV limpo com `;` e um `.sql` para MySQL, a partir de um mapeamento YAML escrito à mão. O script cria a tabela externa `tmp_<tabela>`, carrega o CSV com `LOAD DATA`, faz o `INSERT ... SELECT` e remove a tabela externa.
 
 ## Acceptance criteria
 
-- [ ] Um CSV fictício com `,` vira um CSV limpo com `;`, mesmos cabeçalhos e mesmas linhas
-- [ ] Um mapeamento YAML mínimo gera um `.sql` com os três comandos na ordem certa
-- [ ] O ID de origem aparece como `... AS IdTmp` no SELECT
-- [ ] Nomes de colunas aparecem entre crases
-- [ ] Teste pela CLI compara o `.sql` gerado com um arquivo esperado
+- [ ] O CSV limpo mantém os cabeçalhos e as linhas, separado por `;` e em UTF-8
+- [ ] O script cria a tabela externa, carrega o CSV, insere e remove a tabela externa, nessa ordem
+- [ ] Nomes de tabelas e colunas aparecem entre crases
+- [ ] Teste pela CLI compara o `.sql` com um arquivo esperado
+- [ ] A verificação manual roda o script num MySQL local com `local_infile` ligado
 
 ## Blocked by
 

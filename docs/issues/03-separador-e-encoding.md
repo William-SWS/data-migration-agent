@@ -1,8 +1,6 @@
-<!-- Espelho de https://github.com/William-SWS/data-migration-agent/issues/4. A fonte oficial é o GitHub. -->
+<!-- Issue #4: https://github.com/William-SWS/data-migration-agent/issues/4 -->
 
 # 03: Separador e encoding detectados
-
-**Status:** aula
 
 ## Parent
 
@@ -10,16 +8,16 @@
 
 ## What to build
 
-O mesmo fluxo aceita arquivos de origem separados por `,` ou `;` e em UTF-8, Latin-1 ou Windows-1252, sem o usuário informar nada. O CSV limpo sai sempre com `;` e em UTF-8, com acentos corretos.
+Arquivos com `,` ou `;`, em UTF-8, Latin-1 ou Windows-1252, são aceitos sem o usuário informar nada.
 
 ## Acceptance criteria
 
 - [ ] Arquivos com `,` e com `;` produzem o mesmo CSV limpo
-- [ ] Um arquivo em Windows-1252 com acentos sai correto em UTF-8
+- [ ] Um arquivo em Windows-1252 sai correto em UTF-8
 - [ ] Todas as colunas são lidas como texto (zeros à esquerda preservados)
 - [ ] A leitura é preguiçosa (lazy), preparada para arquivos grandes
-- [ ] O separador e o encoding detectados aparecem na saída do comando
+- [ ] O separador e o encoding detectados aparecem na saída
 
 ## Blocked by
 
-- [02](02-ponta-a-ponta-minimo.md) (#3) — Primeira migração ponta a ponta (mínima)
+- [02](02-ponta-a-ponta-minimo.md) (#3) — Primeira importação ponta a ponta (mínima)

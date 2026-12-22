@@ -12,9 +12,6 @@ __pycache__/
 dist/
 build/
 
-# MkDocs
-site/
-
 # Sistema / editores
 .DS_Store
 .vscode/
