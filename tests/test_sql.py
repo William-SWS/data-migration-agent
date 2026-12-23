@@ -7,6 +7,7 @@ from sql_migration_agent.cli import app
 runner = CliRunner()
 TESTS = Path(__file__).parent
 
+
 def test_sql_matches_expected_script(tmp_path: Path) -> None:  # compara com o gabarito
     out = str(tmp_path)
     runner.invoke(app, ["apply", str(TESTS / "fixtures" / "veiculos.csv"), "--out", out])
