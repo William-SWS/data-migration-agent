@@ -1,0 +1,7 @@
+source_table: veiculos
+destination_table: Veiculo
+columns:
+  NomMarca: marca
+  NomModelo: modelo
+  AnoFabricacao: ano_fab
+  Placa: placa
